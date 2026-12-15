@@ -1,0 +1,6 @@
+# Your devices (MAC addresses), signal levels and Mac password - never commit them.
+.credentials/
+
+# Build output and system files
+build/
+.DS_Store
