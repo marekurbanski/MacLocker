@@ -17,6 +17,12 @@ types your password on the lock screen for you.
   battery), so Wi-Fi, VPN and SSH sessions stay connected - with an optional background ping.
 - Launch at Login, one-command installer, everything stays on your Mac.
 
+<p align="center">
+  <img src="screenshots/main_menu.png" width="300" alt="MacLocker menu">
+  &nbsp;
+  <img src="screenshots/settings.png" width="480" alt="MacLocker settings">
+</p>
+
 ## How it works
 
 1. **Measuring the distance.** MacLocker reads the device's signal strength (RSSI, in dBm).
