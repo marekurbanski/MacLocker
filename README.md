@@ -16,7 +16,7 @@ types your password on the lock screen for you.
 - **Keep awake**: optionally stops the Mac from sleeping (separately on the power adapter and on
   battery), so Wi-Fi, VPN and SSH sessions stay connected - with an optional background ping. It can
   also keep the display on, so the screen saver doesn't start. Works with locking disabled, too.
-- Launch at Login, one-command installer, everything stays on your Mac.
+- Launch at Login, one-command installer, updates from the menu, your data stays on your Mac.
 
 <p align="center">
   <img src="screenshots/main_menu.png" width="300" alt="MacLocker menu">
@@ -99,6 +99,24 @@ The installer builds the app, signs it with a local certificate (created once, s
 remembers the permissions between updates), puts it in `/Applications` and starts it.
 `./install.sh --uninstall` removes it again.
 
+### Updates
+
+*Updates ▸ Check Now* in the menu asks GitHub for the newest [release](https://github.com/marekurbanski/MacLocker/releases).
+With *Check Automatically* (on by default) MacLocker also checks by itself shortly after it starts and then once a day.
+When there is a new version, a window shows what's new:
+
+- **Update** - downloads the source code of that release, builds it on your Mac and restarts the app. It is
+  signed with the same local certificate, so macOS keeps the permissions, and your settings stay. If
+  something goes wrong, the old version stays (the log is `~/Library/Logs/MacLocker-update.log`);
+- **Skip This Version** - you won't be told about this version again, only about a newer one.
+  *Check Now* still shows it;
+- **Later** - asks again the next day or after a restart.
+
+The check only reads the public release page on GitHub; nothing about you or your settings is sent.
+
+The app in `/Applications` is updated, not the project folder: run `git pull` before you build from it again,
+otherwise you would install the older version.
+
 ### First run
 
 1. **Bluetooth** - macOS asks whether MacLocker may use Bluetooth. Allow it.
@@ -133,6 +151,7 @@ access it (that's where the `.credentials` folder is).
 | Settings… | Devices, signal levels, timing, password, permissions |
 | Open Credentials Folder | The `.credentials` folder in Finder |
 | Show Log | `~/Library/Logs/MacLocker.log` - when it locked / unlocked and why |
+| Updates ▸ | *Check Now*, *Check Automatically*, the version you have |
 | Launch at Login, About, Quit | |
 
 The menu bar icon shows the state: open padlock - device near, closed padlock - away,

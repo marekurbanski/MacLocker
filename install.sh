@@ -12,7 +12,7 @@
 # keychain and signs every build with it. macOS then treats new builds as the same app,
 # so Launch at Login and the Bluetooth / Accessibility permissions are kept.
 set -Eeuo pipefail
-trap 'echo "ERROR: build.sh stopped at line $LINENO while running: $BASH_COMMAND" >&2' ERR
+trap 'echo "ERROR: install.sh stopped at line $LINENO while running: $BASH_COMMAND" >&2' ERR
 cd "$(dirname "$0")"
 PROJECT_DIR=$(pwd -P)
 
@@ -159,7 +159,8 @@ cp App/Info.plist "$APP/Contents/Info.plist"
   -c "Set :CFBundleVersion $BUILD_NUMBER" \
   "$APP/Contents/Info.plist"
 # Devices, levels and the password live in .credentials of this project (git ignores it).
-CONF_DIR="$PROJECT_DIR/.credentials"
+# MACLOCKER_CREDENTIALS = another folder (the built-in updater passes the one in use).
+CONF_DIR="${MACLOCKER_CREDENTIALS:-$PROJECT_DIR/.credentials}"
 mkdir -p "$CONF_DIR"
 chmod 700 "$CONF_DIR"
 plutil -replace MLCredentialsFolder -string "$CONF_DIR" "$APP/Contents/Info.plist"
@@ -176,7 +177,8 @@ echo "Credentials folder: $CONF_DIR"
 # --- Install ------------------------------------------------------------------------------
 
 echo "Quitting the running copy (if any)..."
-pkill -x MacLocker 2>/dev/null && sleep 1 || true
+# -a: also when this script was started by the app itself (update from the menu).
+pkill -a -x MacLocker 2>/dev/null && sleep 1 || true
 
 old_req=$(designated_requirement "$DEST")
 echo "Looking for older copies..."

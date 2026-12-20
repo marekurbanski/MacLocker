@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2 - 2026-12-20
+
+- Updates: *Check Now* and *Check Automatically* in the menu. A new version can be installed with one
+  click, skipped or left for later.
+
 ## 1.1 - 2026-12-20
 
 - Keep Awake: new option *Keep Display On (No Screen Saver)*. It works with locking enabled and

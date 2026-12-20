@@ -10,6 +10,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var config = Store.loadConfig()
     private lazy var monitor = Monitor(config: config)
     private lazy var sleepGuard = SleepGuard(config: config)
+    private let updater = Updater(name: "MacLocker", repo: "marekurbanski/MacLocker", script: "install.sh",
+                                  environment: ["MACLOCKER_CREDENTIALS": Store.folder.path])
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Store.ensureFolder()
@@ -25,6 +27,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         monitor.start()
         sleepGuard.start()
+        updater.isBusy = { Screen.isLocked }
+        updater.start()
 
         // First run: no devices yet - open the settings.
         if config.devices.isEmpty { openSettings() }
@@ -125,6 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(ClosureMenuItem("Launch at Login", checked: SMAppService.mainApp.status == .enabled) {
             [weak self] in self?.toggleLaunchAtLogin()
         })
+        updater.addMenuItems(to: menu)
         menu.addItem(ClosureMenuItem("About MacLocker") { [weak self] in self?.about.show() })
         menu.addItem(ClosureMenuItem("Quit MacLocker", key: "q") { NSApp.terminate(nil) })
     }
@@ -134,6 +139,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let g = sleepGuard.status
         let item = NSMenuItem(title: g.active ? "Keep Awake (on now)" : "Keep Awake", action: nil, keyEquivalent: "")
         let sub = NSMenu()
+        sub.autoenablesItems = false
         sub.addItem(ClosureMenuItem("On Power Adapter", checked: config.keepAwakeOnAC) { [weak self] in
             guard let self else { return }
             self.config.keepAwakeOnAC.toggle()
