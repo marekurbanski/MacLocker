@@ -35,7 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func update(_ status: Monitor.Status) {
         let (symbol, tip): (String, String)
         switch status.state {
-        case .disabled:     (symbol, tip) = ("lock.slash", "MacLocker - disabled")
+        case .disabled:     (symbol, tip) = ("lock.slash", "MacLocker - locking is disabled")
         case .noDevices:    (symbol, tip) = ("lock.open", "MacLocker - no devices, open Settings to add one")
         case .bluetoothOff: (symbol, tip) = ("exclamationmark.triangle", "MacLocker - Bluetooth is off")
         case .near:         (symbol, tip) = ("lock.open.fill", "MacLocker - device near")
@@ -63,10 +63,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         deviceLines = []
         let status = monitor.status
 
-        let header = NSMenuItem(title: config.enabled ? "MacLocker is enabled" : "MacLocker is disabled",
-                                action: nil, keyEquivalent: "")
-        header.isEnabled = false
-        menu.addItem(header)
+        // Keep Awake doesn't depend on Enable / Disable - say so when only locking is off.
+        let g = sleepGuard.status
+        var off = "Locking is disabled"
+        if g.active { off += " - Keep Awake is on" }
+        else if config.keepAwakeOnAC || config.keepAwakeOnBattery {
+            off += " - Keep Awake is off on \(g.onBattery ? "battery" : "the power adapter")"
+        }
+        menu.addItem(disabled(config.enabled ? "MacLocker is enabled" : off))
 
         if config.devices.isEmpty {
             menu.addItem(disabled("No devices - add one in Settings"))
@@ -125,7 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(ClosureMenuItem("Quit MacLocker", key: "q") { NSApp.terminate(nil) })
     }
 
-    /// Keep Awake ▸ On Power Adapter / On Battery, plus what it does right now.
+    /// Keep Awake ▸ On Power Adapter / On Battery / No Screen Saver, plus what it does right now.
     private func keepAwakeMenu() -> NSMenuItem {
         let g = sleepGuard.status
         let item = NSMenuItem(title: g.active ? "Keep Awake (on now)" : "Keep Awake", action: nil, keyEquivalent: "")
@@ -141,6 +145,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self.save()
         })
         sub.addItem(.separator())
+        let display = ClosureMenuItem("Keep Display On (No Screen Saver)", checked: config.keepDisplayOn) { [weak self] in
+            guard let self else { return }
+            self.config.keepDisplayOn.toggle()
+            self.save()
+        }
+        display.isEnabled = config.keepAwakeOnAC || config.keepAwakeOnBattery
+        sub.addItem(display)
+        sub.addItem(.separator())
         sub.addItem(disabled("Now on \(g.onBattery ? "battery" : "power adapter"): "
                              + (g.active ? "the Mac won't sleep" : "normal sleep")))
         if !config.pingHost.isEmpty {
@@ -149,7 +161,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             else if let last = g.lastPing { line += last.ok ? " - ok" : " - no answer" }
             sub.addItem(disabled(line))
         }
-        sub.addItem(disabled("The display still turns off and locks"))
+        if g.displayOn {
+            sub.addItem(disabled("The display stays on until the screen is locked"))
+        } else if config.keepDisplayOn && !g.active {
+            sub.addItem(disabled("⚠︎ The display will turn off - turn on \"\(g.onBattery ? "On Battery" : "On Power Adapter")\" above"))
+        } else {
+            sub.addItem(disabled("The display still turns off and locks"))
+        }
         item.submenu = sub
         return item
     }

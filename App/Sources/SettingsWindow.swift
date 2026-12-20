@@ -25,6 +25,7 @@ final class SettingsWindow: NSObject, NSTableViewDataSource, NSTableViewDelegate
     private let graceField = NSTextField()
     private let keepACBox = NSButton(checkboxWithTitle: "Don't let the Mac sleep on the power adapter", target: nil, action: nil)
     private let keepBatteryBox = NSButton(checkboxWithTitle: "Don't let the Mac sleep on battery", target: nil, action: nil)
+    private let keepDisplayBox = NSButton(checkboxWithTitle: "Then also keep the display on (no screen saver)", target: nil, action: nil)
     private let pingField = NSTextField()
     private let pingIntervalField = NSTextField()
     private let graceStepper = NSStepper()
@@ -177,6 +178,10 @@ final class SettingsWindow: NSObject, NSTableViewDataSource, NSTableViewDelegate
         graceStepper.valueWraps = false
         graceStepper.target = self
         graceStepper.action = #selector(graceStepped)
+        for box in [keepACBox, keepBatteryBox] {
+            box.target = self
+            box.action = #selector(keepBoxChanged)
+        }
         pingField.placeholderString = "optional, e.g. 10.0.0.1"
         pingField.translatesAutoresizingMaskIntoConstraints = false
         pingField.widthAnchor.constraint(equalToConstant: 170).isActive = true
@@ -189,9 +194,11 @@ final class SettingsWindow: NSObject, NSTableViewDataSource, NSTableViewDelegate
         pingIntervalField.translatesAutoresizingMaskIntoConstraints = false
         pingIntervalField.widthAnchor.constraint(equalToConstant: 50).isActive = true
         let keepHelp = help("Keeps the computer running when it's idle, even if System Settings says it should sleep, "
-            + "so Wi-Fi, VPN and SSH sessions stay connected. The display still turns off and the screen still locks. "
-            + "Closing the lid still puts the Mac to sleep. Ping (optional) sends one ping now and then while the Mac is "
-            + "kept awake, so an idle VPN doesn't drop - use an address inside your VPN.")
+            + "so Wi-Fi, VPN and SSH sessions stay connected. Works also when locking is disabled in the menu. "
+            + "The display still turns off and the screen still locks, unless you also keep the display on: then the "
+            + "screen saver doesn't start and an unlocked Mac doesn't lock by itself when idle (MacLocker still locks it "
+            + "when you walk away, if locking is enabled). Closing the lid still puts the Mac to sleep. "
+            + "Ping (optional) sends one ping now and then while the Mac is kept awake, so an idle VPN doesn't drop - use an address inside your VPN.")
         intervalPopup.addItems(withTitles: intervals.map { "\(Int($0)) s" })
         intervalPopup.target = self
         intervalPopup.action = #selector(timingChanged)
@@ -234,10 +241,11 @@ final class SettingsWindow: NSObject, NSTableViewDataSource, NSTableViewDelegate
             [header("Keep the Mac awake"), NSGridCell.emptyContentView],
             [keepACBox],
             [keepBatteryBox],
+            [keepDisplayBox],
             [label("Ping:"), row([pingField, NSTextField(labelWithString: "every"), pingIntervalField,
                                   NSTextField(labelWithString: "seconds")])],
             [keepHelp],
-        ], wide: [1, 2, 4], headers: [0])
+        ], wide: [1, 2, 3, 5], headers: [0])
 
         let tabs = NSTabView()
         let pages: [(String, NSView)] = [("Devices", devicesTab), ("Locking", lockingTab), ("Keep Awake", awakeTab)]
@@ -286,6 +294,8 @@ final class SettingsWindow: NSObject, NSTableViewDataSource, NSTableViewDelegate
         graceStepper.integerValue = config.unlockGraceSeconds
         keepACBox.state = config.keepAwakeOnAC ? .on : .off
         keepBatteryBox.state = config.keepAwakeOnBattery ? .on : .off
+        keepDisplayBox.state = config.keepDisplayOn ? .on : .off
+        keepBoxChanged()
         pingField.stringValue = config.pingHost
         pingIntervalField.integerValue = config.pingInterval
         let idx = intervals.firstIndex(of: config.checkInterval)
@@ -344,6 +354,11 @@ final class SettingsWindow: NSObject, NSTableViewDataSource, NSTableViewDelegate
         passwordField.isEnabled = on
     }
 
+    /// Keeping the display on is part of Keep Awake: it needs one of the power options.
+    @objc private func keepBoxChanged() {
+        keepDisplayBox.isEnabled = keepACBox.state == .on || keepBatteryBox.state == .on
+    }
+
     @objc private func accessClicked() {
         Screen.askForAccessibility()
         Screen.openAccessibilitySettings()
@@ -375,6 +390,7 @@ final class SettingsWindow: NSObject, NSTableViewDataSource, NSTableViewDelegate
         }
         config.keepAwakeOnAC = keepACBox.state == .on
         config.keepAwakeOnBattery = keepBatteryBox.state == .on
+        config.keepDisplayOn = keepDisplayBox.state == .on
         config.pingHost = host
         config.pingInterval = max(5, min(3600, pingIntervalField.integerValue))
         config.autoUnlock = autoUnlockBox.state == .on

@@ -14,7 +14,8 @@ types your password on the lock screen for you.
 - Several devices: the Mac stays unlocked while **any** of them is near.
 - All settings in the menu bar: add / remove devices, signal levels, timing, password.
 - **Keep awake**: optionally stops the Mac from sleeping (separately on the power adapter and on
-  battery), so Wi-Fi, VPN and SSH sessions stay connected - with an optional background ping.
+  battery), so Wi-Fi, VPN and SSH sessions stay connected - with an optional background ping. It can
+  also keep the display on, so the screen saver doesn't start. Works with locking disabled, too.
 - Launch at Login, one-command installer, everything stays on your Mac.
 
 <p align="center">
@@ -48,7 +49,7 @@ types your password on the lock screen for you.
 5. **A moment after unlocking.** After the screen is unlocked (by you or by MacLocker), it isn't
    locked again for a few seconds (5 s by default, *After unlocking* in Settings).
 6. **Enable / Disable.** One switch in the menu turns locking and unlocking off and on. It works
-   at once, even in the middle of a check.
+   at once, even in the middle of a check. Keep Awake is separate and works either way.
 
 ## Keep awake
 
@@ -57,9 +58,21 @@ stops the Mac from going to sleep when it's idle, even if System Settings says i
 like `caffeinate -i`:
 
 - the **computer keeps running** - Wi-Fi, VPN tunnels, SSH sessions, downloads and syncing stay on;
-- the **display still turns off and the screen still locks** as set in System Settings;
+- the **display still turns off and the screen still locks** as set in System Settings (unless you
+  keep the display on, see below);
 - closing the lid or choosing Sleep in the Apple menu still puts the Mac to sleep;
-- it follows the power source: plug the adapter in or out, and it switches on or off by itself.
+- it follows the power source: plug the adapter in or out, and it switches on or off by itself;
+- it doesn't depend on *Enable / Disable*: it works also when locking is disabled.
+
+**Keep Display On (No Screen Saver)** (optional): while the Mac is kept awake, the display also stays on
+and the screen saver doesn't start (like `caffeinate -d`). It works only on the power sources you turned on: with just *On Power Adapter*,
+the display still turns off on battery (the menu shows a warning then). It works with locking enabled
+and disabled:
+
+- with locking **enabled**, MacLocker still locks the Mac when you walk away. Once the screen is
+  locked, the display can turn off as usual;
+- with locking **disabled**, an unlocked Mac doesn't lock by itself when idle - lock it yourself
+  (*Lock Now*) when you leave it.
 
 It also helps MacLocker: a Mac that doesn't sleep keeps listening for your devices, so it can
 unlock as soon as you come back.
@@ -113,9 +126,9 @@ access it (that's where the `.credentials` folder is).
 | Item | What it does |
 |---|---|
 | Device lines | Each device with its signal (refreshed every 0.5 s while the menu is open): *near*, *in range*, *away* or *out of range* |
-| Enable / Disable | Turns locking and unlocking on and off (e.g. at home) |
+| Enable / Disable | Turns locking and unlocking on and off (e.g. at home); Keep Awake keeps working |
 | Lock Now | Locks the screen |
-| Keep Awake ▸ | Don't sleep on the power adapter / on battery, and what it does right now |
+| Keep Awake ▸ | Don't sleep on the power adapter / on battery, keep the display on (no screen saver), and what it does right now |
 | Devices ▸ | Turn devices on / off, *Add Device…*, *Remove* |
 | Settings… | Devices, signal levels, timing, password, permissions |
 | Open Credentials Folder | The `.credentials` folder in Finder |
@@ -151,6 +164,7 @@ Both files can be read only by your user (`chmod 600`, folder `700`). You can al
   "enabled" : true,
   "keepAwakeOnAC" : true,
   "keepAwakeOnBattery" : false,
+  "keepDisplayOn" : false,
   "pingHost" : "10.0.0.1",
   "pingInterval" : 60
 }

@@ -3,19 +3,23 @@ import IOKit.ps
 import IOKit.pwr_mgt
 
 /// Keep awake: stops the Mac from going to sleep when it is idle, even if System Settings says it
-/// should - separately on the power adapter and on battery. The display can still turn off and the
-/// screen still locks; only the computer keeps running, so Wi-Fi, VPN sessions, SSH and downloads
+/// should - separately on the power adapter and on battery. Wi-Fi, VPN sessions, SSH and downloads
 /// stay connected. (Closing the lid or choosing Sleep in the Apple menu still puts it to sleep.)
+/// Works on its own: Enable / Disable (locking) doesn't change it.
+/// The display still turns off, unless `keepDisplayOn` is set: then the display stays on and the
+/// screen saver doesn't start while the screen is unlocked. On the lock screen it may turn off.
 /// Optionally pings a host now and then, so idle VPN sessions don't time out.
 final class SleepGuard {
     struct Status {
         var active = false
+        var displayOn = false
         var onBattery = false
         var lastPing: (ok: Bool, time: Date)?
     }
 
     private var config: Config
     private var assertion: IOPMAssertionID = 0
+    private var displayAssertion: IOPMAssertionID = 0
     private var timer: Timer?
     private var lastPingStarted = Date.distantPast
     private var pinging = false
@@ -66,6 +70,19 @@ final class SleepGuard {
             assertion = 0
             status.active = false
             Log.write("Keep awake: off (\(battery ? "battery" : "power adapter"))")
+        }
+
+        // Not on the lock screen: after locking, the display can turn off as usual.
+        let wantDisplay = status.active && config.keepDisplayOn && !Screen.isLocked
+        if wantDisplay && !status.displayOn {
+            let reason = "MacLocker: keep the display on" as CFString
+            status.displayOn = IOPMAssertionCreateWithName(
+                kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
+                IOPMAssertionLevel(kIOPMAssertionLevelOn), reason, &displayAssertion) == kIOReturnSuccess
+        } else if !wantDisplay && status.displayOn {
+            IOPMAssertionRelease(displayAssertion)
+            displayAssertion = 0
+            status.displayOn = false
         }
 
         if status.active, !config.pingHost.isEmpty, !pinging,

@@ -57,6 +57,8 @@ struct Config: Codable, Equatable {
     /// Keep the Mac from sleeping when idle (Wi-Fi, VPN and downloads keep going), per power source.
     var keepAwakeOnAC: Bool = false
     var keepAwakeOnBattery: Bool = false
+    /// While keeping the Mac awake: also keep the display on, so the screen saver doesn't start.
+    var keepDisplayOn: Bool = false
     /// While keeping the Mac awake: ping this host now and then (keeps idle VPN sessions alive). "" = off.
     var pingHost: String = ""
     var pingInterval: Int = 60
@@ -78,6 +80,7 @@ struct Config: Codable, Equatable {
         unlockGraceSeconds = try c.decodeIfPresent(Int.self, forKey: .unlockGraceSeconds) ?? d.unlockGraceSeconds
         keepAwakeOnAC = try c.decodeIfPresent(Bool.self, forKey: .keepAwakeOnAC) ?? d.keepAwakeOnAC
         keepAwakeOnBattery = try c.decodeIfPresent(Bool.self, forKey: .keepAwakeOnBattery) ?? d.keepAwakeOnBattery
+        keepDisplayOn = try c.decodeIfPresent(Bool.self, forKey: .keepDisplayOn) ?? d.keepDisplayOn
         pingHost = try c.decodeIfPresent(String.self, forKey: .pingHost) ?? d.pingHost
         pingInterval = try c.decodeIfPresent(Int.self, forKey: .pingInterval) ?? d.pingInterval
         if let on = try c.decodeIfPresent(Bool.self, forKey: .enabled) {
@@ -101,7 +104,7 @@ struct Config: Codable, Equatable {
     private enum CodingKeys: String, CodingKey {
         case devices, lockRSSI, unlockRSSI, lockAfterChecks, checkInterval, autoUnlock,
              unlockOnlyIfLockedByApp, unlockGraceSeconds, enabled,
-             keepAwakeOnAC, keepAwakeOnBattery, pingHost, pingInterval
+             keepAwakeOnAC, keepAwakeOnBattery, keepDisplayOn, pingHost, pingInterval
     }
 
     mutating func sanitize() {

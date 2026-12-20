@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1 - 2026-12-20
+
+- Keep Awake: new option *Keep Display On (No Screen Saver)*. It works with locking enabled and
+  disabled; once the screen is locked, the display can turn off as usual.
+- The menu now says that Keep Awake works also when locking is disabled, and warns when the display
+  will turn off because Keep Awake is off on the current power source.
+
 ## 1.0 - 2026-12-15
 
 - Native menu bar app instead of the Bash script - no `blueutil` or AppleScript needed.
