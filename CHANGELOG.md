@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.3 - 2026-12-23
+
+### Updates
+- **Checked every hour.** With *Updates ▸ Check Automatically* (on by default) MacLocker asks GitHub for a new
+  version shortly after it starts and then every hour. Before it was once a day.
+- **A window shows what's new.** It opens by itself, with the version you have, the new version and the list of
+  changes. It doesn't take the keyboard focus, so it never catches what you type,
+  and it waits while the screen is locked.
+- **Red until you choose.** While a new version is waiting, the menu bar icon blinks red, and so does *Updates* in
+  its menu. Closing the window without choosing doesn't stop it. With *Reduce motion* turned on in System Settings it
+  stays red instead of blinking.
+- **Three choices.** *Update* installs the new version and restarts MacLocker. *Later* is quiet for a day.
+  *Don't Notify Me About This Version* ends the windows and the blinking for that version; the next one is
+  announced as usual.
+- **Check Now always answers** and also shows a version you didn't want to be notified about.
+- **Update to …** is now inside the *Updates* menu, and the list of changes is easier to read.
+
 ## 1.2 - 2026-12-20
 
 - Updates: *Check Now* and *Check Automatically* in the menu. A new version can be installed with one

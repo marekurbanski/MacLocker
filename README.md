@@ -57,6 +57,8 @@ types your password on the lock screen for you.
 stops the Mac from going to sleep when it's idle, even if System Settings says it should. It works
 like `caffeinate -i`:
 
+<p align="center"><img src="screenshots/keep_awake.png" width="480" alt="MacLocker Keep Awake settings"></p>
+
 - the **computer keeps running** - Wi-Fi, VPN tunnels, SSH sessions, downloads and syncing stay on;
 - the **display still turns off and the screen still locks** as set in System Settings (unless you
   keep the display on, see below);
@@ -102,15 +104,24 @@ remembers the permissions between updates), puts it in `/Applications` and start
 ### Updates
 
 *Updates ▸ Check Now* in the menu asks GitHub for the newest [release](https://github.com/marekurbanski/MacLocker/releases).
-With *Check Automatically* (on by default) MacLocker also checks by itself shortly after it starts and then once a day.
-When there is a new version, a window shows what's new:
+With *Check Automatically* (on by default) MacLocker also checks by itself shortly after it starts and then every hour.
+When there is a new version, a window shows what's new. Until you choose something there, the menu bar icon and
+*Updates* in the menu blink red:
+
+<p align="center">
+  <img src="screenshots/update_menu.png" width="370" alt="MacLocker: a new version is waiting">
+  &nbsp;
+  <img src="screenshots/update_window.png" width="430" alt="MacLocker: what's new">
+</p>
 
 - **Update** - downloads the source code of that release, builds it on your Mac and restarts the app. It is
   signed with the same local certificate, so macOS keeps the permissions, and your settings stay. If
   something goes wrong, the old version stays (the log is `~/Library/Logs/MacLocker-update.log`);
-- **Skip This Version** - you won't be told about this version again, only about a newer one.
-  *Check Now* still shows it;
-- **Later** - asks again the next day or after a restart.
+- **Later** - quiet for a day (or until a restart), then it asks again;
+- **Don't Notify Me About This Version** - you won't be told about this version again, only about a newer one.
+  *Check Now* still shows it. To never be told about any version, turn off *Check Automatically*.
+
+Just closing the window doesn't stop the blinking: it reminds you until you choose.
 
 The check only reads the public release page on GitHub; nothing about you or your settings is sent.
 

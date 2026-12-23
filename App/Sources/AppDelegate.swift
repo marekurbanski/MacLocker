@@ -28,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         monitor.start()
         sleepGuard.start()
         updater.isBusy = { Screen.isLocked }
+        updater.onBlink = { [weak self] in self?.drawIcon() }
         updater.start()
 
         // First run: no devices yet - open the settings.
@@ -36,8 +37,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Icon
 
+    private var symbol = "lock.open"
+
     private func update(_ status: Monitor.Status) {
-        let (symbol, tip): (String, String)
+        let tip: String
         switch status.state {
         case .disabled:     (symbol, tip) = ("lock.slash", "MacLocker - locking is disabled")
         case .noDevices:    (symbol, tip) = ("lock.open", "MacLocker - no devices, open Settings to add one")
@@ -46,15 +49,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .inRange:      (symbol, tip) = ("lock.open", "MacLocker - device in range")
         case .away:         (symbol, tip) = ("lock.fill", "MacLocker - devices away")
         }
+        drawIcon()
+        statusItem.button?.toolTip = tip
+    }
+
+    /// The current icon; red when an update is waiting (the updater makes it blink).
+    private func drawIcon() {
         if let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "MacLocker") {
             image.isTemplate = true
-            statusItem.button?.image = image
+            statusItem.button?.image = updater.isRed
+                ? Updater.tinted(image, .systemRed, description: "MacLocker - update available") : image
             statusItem.button?.title = ""
         } else {
             statusItem.button?.image = nil
             statusItem.button?.title = "ML"
         }
-        statusItem.button?.toolTip = tip
     }
 
     // MARK: Menu (rebuilt every time it opens; device lines refresh every 0.5 s while it's open)
