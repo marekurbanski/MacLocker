@@ -165,6 +165,9 @@ access it (that's where the `.credentials` folder is).
 | Updates ▸ | *Check Now*, *Check Automatically*, the version you have |
 | Launch at Login, About, Quit | |
 
+The menu stays open when you turn something on or off, so you can change several options at once. After a change it
+closes by itself when you don't use the mouse or the keyboard for 10 seconds.
+
 The menu bar icon shows the state: open padlock - device near, closed padlock - away,
 crossed-out padlock - disabled.
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.4 - 2026-12-29
+
+### Changed
+- **The menu stays open when you change an option**, so you can change several one after another without clicking the
+  menu bar icon every time. The check marks change at once. This applies to *Enable / Disable*,
+  *Keep Awake ▸*, turning devices on and off, *Launch at Login* and *Updates ▸ Check Automatically*.
+- After a change the menu closes by itself when you don't use the mouse or the keyboard for 10 seconds. A click outside
+  the menu or Esc closes it right away, as before. Commands and windows close the menu as before.
+- The lines that say what MacLocker does right now (locking, *Keep Awake*) are updated in the open menu too.
+
 ## 1.3 - 2026-12-23
 
 ### Updates

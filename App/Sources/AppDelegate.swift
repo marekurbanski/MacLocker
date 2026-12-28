@@ -19,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self
         menu.autoenablesItems = false
         statusItem.menu = menu
+        StickyMenu.onChange = { [weak self] in self?.refreshMenuLines() }
         update(Monitor.Status())
 
         monitor.onUpdate = { [weak self] status in
@@ -69,21 +70,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: Menu (rebuilt every time it opens; device lines refresh every 0.5 s while it's open)
 
     private var deviceLines: [(device: Device, item: NSMenuItem)] = []
+    private var liveLines: [() -> Void] = []        // update the other lines that can change while it's open
     private var menuTimer: Timer?
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         deviceLines = []
+        liveLines = []
         let status = monitor.status
-
-        // Keep Awake doesn't depend on Enable / Disable - say so when only locking is off.
-        let g = sleepGuard.status
-        var off = "Locking is disabled"
-        if g.active { off += " - Keep Awake is on" }
-        else if config.keepAwakeOnAC || config.keepAwakeOnBattery {
-            off += " - Keep Awake is off on \(g.onBattery ? "battery" : "the power adapter")"
-        }
-        menu.addItem(disabled(config.enabled ? "MacLocker is enabled" : off))
+        menu.addItem(live { $0.enabledLine })
 
         if config.devices.isEmpty {
             menu.addItem(disabled("No devices - add one in Settings"))
@@ -97,7 +92,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let note = status.note { menu.addItem(disabled("⚠︎ " + note)) }
 
         menu.addItem(.separator())
-        menu.addItem(ClosureMenuItem(config.enabled ? "Disable" : "Enable", key: "e") { [weak self] in
+        menu.addItem(StickyMenuItem(self.config.enabled ? "Disable" : "Enable", key: "e") { [weak self] in
             guard let self else { return }
             self.config.enabled.toggle()
             self.save()
@@ -109,7 +104,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let devicesItem = NSMenuItem(title: "Devices", action: nil, keyEquivalent: "")
         let sub = NSMenu()
         for (i, device) in config.devices.enumerated() {
-            sub.addItem(ClosureMenuItem(device.name, checked: device.enabled) { [weak self] in
+            sub.addItem(StickyMenuItem(device.name, isOn: { [weak self] in
+                guard let self, i < self.config.devices.count else { return false }
+                return self.config.devices[i].enabled
+            }) { [weak self] in
                 guard let self, i < self.config.devices.count else { return }
                 self.config.devices[i].enabled.toggle()
                 self.save()
@@ -135,56 +133,83 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         })
 
         menu.addItem(.separator())
-        menu.addItem(ClosureMenuItem("Launch at Login", checked: SMAppService.mainApp.status == .enabled) {
-            [weak self] in self?.toggleLaunchAtLogin()
+        menu.addItem(StickyMenuItem("Launch at Login", isOn: { SMAppService.mainApp.status == .enabled }) { [weak self] in
+            self?.toggleLaunchAtLogin()
         })
         updater.addMenuItems(to: menu)
         menu.addItem(ClosureMenuItem("About MacLocker") { [weak self] in self?.about.show() })
         menu.addItem(ClosureMenuItem("Quit MacLocker", key: "q") { NSApp.terminate(nil) })
     }
 
+    /// Keep Awake doesn't depend on Enable / Disable - says so when only locking is off.
+    private var enabledLine: String {
+        if config.enabled { return "MacLocker is enabled" }
+        let g = sleepGuard.status
+        if g.active { return "Locking is disabled - Keep Awake is on" }
+        guard config.keepAwakeOnAC || config.keepAwakeOnBattery else { return "Locking is disabled" }
+        return "Locking is disabled - Keep Awake is off on \(g.onBattery ? "battery" : "the power adapter")"
+    }
+
     /// Keep Awake ▸ On Power Adapter / On Battery / No Screen Saver, plus what it does right now.
     private func keepAwakeMenu() -> NSMenuItem {
-        let g = sleepGuard.status
-        let item = NSMenuItem(title: g.active ? "Keep Awake (on now)" : "Keep Awake", action: nil, keyEquivalent: "")
+        let item = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+        keepLive(item) { $0.sleepGuard.status.active ? "Keep Awake (on now)" : "Keep Awake" }
         let sub = NSMenu()
         sub.autoenablesItems = false
-        sub.addItem(ClosureMenuItem("On Power Adapter", checked: config.keepAwakeOnAC) { [weak self] in
-            guard let self else { return }
-            self.config.keepAwakeOnAC.toggle()
-            self.save()
-        })
-        sub.addItem(ClosureMenuItem("On Battery", checked: config.keepAwakeOnBattery) { [weak self] in
-            guard let self else { return }
-            self.config.keepAwakeOnBattery.toggle()
-            self.save()
-        })
+        sub.addItem(option("On Power Adapter", \.keepAwakeOnAC))
+        sub.addItem(option("On Battery", \.keepAwakeOnBattery))
         sub.addItem(.separator())
-        let display = ClosureMenuItem("Keep Display On (No Screen Saver)", checked: config.keepDisplayOn) { [weak self] in
-            guard let self else { return }
-            self.config.keepDisplayOn.toggle()
-            self.save()
-        }
-        display.isEnabled = config.keepAwakeOnAC || config.keepAwakeOnBattery
-        sub.addItem(display)
+        sub.addItem(option("Keep Display On (No Screen Saver)", \.keepDisplayOn) { $0.keepAwakeOnAC || $0.keepAwakeOnBattery })
         sub.addItem(.separator())
-        sub.addItem(disabled("Now on \(g.onBattery ? "battery" : "power adapter"): "
-                             + (g.active ? "the Mac won't sleep" : "normal sleep")))
+        sub.addItem(live {
+            let g = $0.sleepGuard.status
+            return "Now on \(g.onBattery ? "battery" : "power adapter"): " + (g.active ? "the Mac won't sleep" : "normal sleep")
+        })
         if !config.pingHost.isEmpty {
-            var line = "Ping \(config.pingHost) every \(config.pingInterval) s"
-            if !g.active { line += " (only while keeping awake)" }
-            else if let last = g.lastPing { line += last.ok ? " - ok" : " - no answer" }
-            sub.addItem(disabled(line))
+            sub.addItem(live {
+                let g = $0.sleepGuard.status
+                let line = "Ping \($0.config.pingHost) every \($0.config.pingInterval) s"
+                if !g.active { return line + " (only while keeping awake)" }
+                return line + (g.lastPing.map { $0.ok ? " - ok" : " - no answer" } ?? "")
+            })
         }
-        if g.displayOn {
-            sub.addItem(disabled("The display stays on until the screen is locked"))
-        } else if config.keepDisplayOn && !g.active {
-            sub.addItem(disabled("⚠︎ The display will turn off - turn on \"\(g.onBattery ? "On Battery" : "On Power Adapter")\" above"))
-        } else {
-            sub.addItem(disabled("The display still turns off and locks"))
-        }
+        sub.addItem(live {
+            let g = $0.sleepGuard.status
+            if g.displayOn { return "The display stays on until the screen is locked" }
+            if $0.config.keepDisplayOn && !g.active {
+                return "⚠︎ The display will turn off - turn on \"\(g.onBattery ? "On Battery" : "On Power Adapter")\" above"
+            }
+            return "The display still turns off and locks"
+        })
         item.submenu = sub
         return item
+    }
+
+    /// A setting that can be changed without closing the menu.
+    private func option(_ title: String, _ setting: WritableKeyPath<Config, Bool>,
+                        availableWhen: @escaping (Config) -> Bool = { _ in true }) -> NSMenuItem {
+        StickyMenuItem(title, isOn: { [weak self] in self?.config[keyPath: setting] ?? false },
+                       isAvailable: { [weak self] in self.map { availableWhen($0.config) } ?? false }) { [weak self] in
+            self?.config[keyPath: setting].toggle()
+            self?.save()
+        }
+    }
+
+    /// A line of information that is kept up to date while the menu is open.
+    private func live(_ text: @escaping (AppDelegate) -> String) -> NSMenuItem {
+        let item = disabled("")
+        keepLive(item, text)
+        return item
+    }
+
+    private func keepLive(_ item: NSMenuItem, _ text: @escaping (AppDelegate) -> String) {
+        let update = { [weak self, weak item] in
+            guard let self, let item else { return }
+            let new = text(self)
+            if item.title != new { item.title = new }
+        }
+        update()
+        liveLines.append(update)
     }
 
     func menuWillOpen(_ menu: NSMenu) {
@@ -202,6 +227,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func refreshMenuLines() {
+        liveLines.forEach { $0() }
         let live = monitor.previewReadings(for: deviceLines.map(\.device))
         for (device, item) in deviceLines {
             item.title = deviceLine(device, live[device.address])
@@ -238,7 +264,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         do {
             try Store.saveConfig(config)
         } catch {
-            alert("Couldn't save the settings", error.localizedDescription)
+            StickyMenu.whenClosed { [weak self] in self?.alert("Couldn't save the settings", error.localizedDescription) }
         }
         monitor.apply(config)
         sleepGuard.apply(config)
@@ -279,8 +305,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 try SMAppService.mainApp.register()
             }
         } catch {
-            alert("Couldn't change Launch at Login",
-                  error.localizedDescription + "\n\nYou can also add MacLocker in System Settings > General > Login Items.")
+            StickyMenu.whenClosed { [weak self] in
+                self?.alert("Couldn't change Launch at Login", error.localizedDescription
+                            + "\n\nYou can also add MacLocker in System Settings > General > Login Items.")
+            }
         }
     }
 
